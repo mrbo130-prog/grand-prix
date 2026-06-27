@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wilson's Fast One Grand Prix - Hub</title>
+    <!-- Include the Supabase JS Library for Realtime Syncing -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --navy: #122340;
+            --gold: #F2B418;
+            --red: #E13B3F;
+            --cream: #FDFBF7;
+            --white: #ffffff;
+            --gray-bg: #f8fafc;
+            --border: #cbd5e1;
+            --green: #16a34a;
+            --purple: #7c3aed;
+        }
+
+        body {
+            font-family: 'Century Gothic', Arial, sans-serif;
+            background-color: var(--cream);
+            color: var(--navy);
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            background-color: var(--navy);
+            color: var(--cream);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 5px solid var(--gold);
+            margin: -20px -20px 25px -20px;
+        }
+
+        header h1 { margin: 0; font-size: 26px; letter-spacing: 1px; }
+        header p { margin: 5px 0 0 0; font-size: 12px; color: var(--gold); text-transform: uppercase; }
+
+        .sync-banner { background-color: #e0f2fe; color: #0369a1; padding: 8px 15px; font-size: 12px; text-align: center; margin: -25px -20px 20px -20px; font-weight: bold; border-bottom: 1px solid #bae6fd; }
+
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; background: #e2e8f0; padding: 6px 6px 0 6px; border-radius: 4px 4px 0 0; flex-wrap: wrap; }
+        .tab-btn {
+            padding: 10px 18px; font-weight: bold; border: 1px solid var(--border); border-bottom: none;
+            background: #e2e8f0; color: #475569; cursor: pointer; border-radius: 6px 6px 0 0; font-size: 13px;
+        }
+        .tab-btn.active { background: var(--white); color: var(--navy); border-color: var(--border); position: relative; z-index: 2; height: calc(100% + 1px); }
+
+        .panel { display: none; background: var(--white); padding: 20px; border-radius: 0 0 6px 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid var(--border); border-top: none; }
+        .panel.active { display: block; }
+
+        .sheet-container { overflow-x: auto; margin-top: 15px; }
+        
+        .grid-sheet { width: 100%; border-collapse: collapse; background: var(--white); margin-bottom: 25px; }
+        .grid-sheet th {
+            background: #f1f5f9; color: var(--navy); font-size: 12px;
+            text-transform: uppercase; border: 1px solid var(--border); padding: 10px; text-align: left;
+        }
+        .grid-sheet td { border: 1px solid var(--border); padding: 0; min-height: 38px; }
+        
+        .sheet-input {
+            width: 100%; height: 38px; border: none; padding: 8px;
+            font-size: 14px; font-family: inherit; box-sizing: border-box; background: transparent;
+        }
+        .sheet-input:focus { outline: 2px solid var(--navy); background: #f0fdf4; }
+        .cell-readonly { padding: 8px; font-size: 14px; background: #f8fafc; font-weight: bold; color: #475569; }
+
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; text-transform: uppercase; display: inline-block; }
+        .badge-success { background-color: #dcfce7; color: #15803d; }
+        .badge-danger { background-color: #fee2e2; color: #b91c1c; }
+        .badge-warning { background-color: #fef9c3; color: #a16207; }
+
+        .btn {
+            background: var(--navy); color: var(--white); border: none; padding: 10px 16px;
+            font-weight: bold; cursor: pointer; border-radius: 4px; text-transform: uppercase; font-size: 12px;
+        }
+        .btn-success { background: var(--green); }
+        .btn-danger { background: var(--red); }
+        .btn-warning { background: var(--gold); color: var(--navy); }
+        .btn-purple { background: var(--purple); color: white; }
+
+        .toolbar { display: flex; gap: 10px; margin-bottom: 15px; background: var(--gray-bg); padding: 10px; border-radius: 4px; border: 1px solid var(--border); flex-wrap: wrap; }
+        .sub-header { margin: 0 0 15px 0; color: #475569; font-size: 14px; }
+        
+        .checkbox-container { display: flex; align-items: center; justify-content: center; height: 38px; }
+        .checkbox-container input { width: 18px; height: 18px; cursor: pointer; }
+
+        .podium-container { display: flex; justify-content: center; align-items: flex-end; gap: 20px; padding: 40px 10px; background: linear-gradient(180deg, #0f172a, #1e293b); border-radius: 8px; min-height: 350px; margin-top: 15px; overflow: hidden; position: relative; }
+        .podium-step { display: flex; flex-direction: column; align-items: center; width: 160px; text-align: center; color: white; }
+        .podium-block { width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 6px 6px 0 0; font-weight: bold; font-size: 24px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3); border: 2px solid rgba(255,255,255,0.1); }
+        .step-champion { order: 2; }
+        .step-champion .podium-block { height: 180px; background: linear-gradient(135deg, #fbbf24, #d97706); color: var(--navy); border: 3px solid var(--gold); animation: pulseChampion 2s infinite ease-in-out; }
+        .step-second { order: 1; }
+        .step-second .podium-block { height: 130px; background: linear-gradient(135deg, #94a3b8, #475569); }
+        .step-third { order: 3; }
+        .step-third .podium-block { height: 95px; background: linear-gradient(135deg, #b45309, #78350f); }
+        .driver-label { font-weight: bold; margin-bottom: 8px; font-size: 16px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); word-wrap: break-word; width: 100%; }
+        
+        .checkered-banner { background-image: linear-gradient(45deg, #000 25%, transparent 25%, transparent 75%, #000 75%, #000), linear-gradient(45deg, #000 25%, #fff 25%, #fff 75%, #000 75%, #000); background-size: 20px 20px; background-position: 0 0, 10px 10px; height: 20px; width: 100%; margin-bottom: 15px; border-radius: 4px; }
+
+        @keyframes pulseChampion {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(242, 180, 24, 0.7); }
+            70% { transform: scale(1.03); box-shadow: 0 0 0 15px rgba(242, 180, 24, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(242, 180, 24, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🏆 WILSON'S FAST ONE GRAND PRIX</h1>
+        <p>Interactive Race-Day Hub & Cloud Realtime Sync Engine</p>
+    </header>
+
+    <div class="sync-banner" id="sync-status">🔄 Initializing connection to Grand Prix cloud network...</div>
+
+    <div class="tabs">
+        <button class="tab-btn active" id="btn-sheet-tab" onclick="switchTab('sheet-tab')">📊 1. Main Spreadsheet</button>
+        <button class="tab-btn" id="btn-leaderboard-tab" onclick="switchTab('leaderboard-tab')">🏁 2. Main Leaderboard</button>
+        <button class="tab-btn" id="btn-tiebreaker-tab" onclick="switchTab('tiebreaker-tab')">⚡ 3. Tiebreaker Control</button>
+        <button class="tab-btn" id="btn-tie-heats-tab" onclick="switchTab('tie-heats-tab')">🏎️ 4. Tiebreaker Heats</button>
+        <button class="tab-btn" id="btn-shootout-leaderboard-tab" onclick="switchTab('shootout-leaderboard-tab')">📜 5. Shootout Standings</button>
+        <button class="tab-btn" id="btn-podium-tab" onclick="switchTab('podium-tab')">👑 6. Grand Prix Podium</button>
+    </div>
+
+    <!-- TAB 1: SPREADSHEET -->
+    <div id="sheet-tab" class="panel active">
+        <div class="toolbar">
+            <button class="btn btn-purple" onclick="run50RacerStressTest()">🧪 Load 50-Racer Stress Test</button>
+            <button class="btn btn-success" onclick="addRow()">➕ Insert Blank Row</button>
+            <button class="btn btn-danger" style="margin-left: auto;" onclick="clearAllData()">🧹 Clear Entire Board</button>
+        </div>
+        <div class="sheet-container">
+            <table class="grid-sheet">
+                <thead>
+                    <tr>
+                        <th style="width: 60px;">Row</th>
+                        <th style="width: 250px;">Driver Name</th>
+                        <th style="width: 160px;">Locked Heat Assignment</th>
+                        <th style="width: 160px;">Race 1 Finish</th>
+                        <th style="width: 160px;">Race 2 Finish</th>
+                        <th>Calculated Base Points</th>
+                    </tr>
+                </thead>
+                <tbody id="sheet-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 2: LEADERBOARD -->
+    <div id="leaderboard-tab" class="panel">
+        <h2>Current Standings & Live Advancement Status</h2>
+        <table class="grid-sheet">
+            <thead>
+                <tr style="background-color: var(--navy);">
+                    <th style="color:white; width: 140px;">Overall Place</th>
+                    <th style="color:white;">Driver Name</th>
+                    <th style="color:white; width: 140px;">Heat Line</th>
+                    <th style="color:white; width: 140px;">Total Points</th>
+                    <th style="color:white; width: 160px;">Advancement Status</th>
+                </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+        </table>
+    </div>
+
+    <!-- TAB 3: TIEBREAKER CONTROL -->
+    <div id="tiebreaker-tab" class="panel">
+        <h2>Multi-Round Bracket Control Center</h2>
+        <div class="toolbar">
+            <button class="btn btn-danger" onclick="initiateBracketSystem()">⚡ Compute & Build Brackets</button>
+        </div>
+        <div id="bracket-status-view" style="background: var(--gray-bg); padding: 20px; border-radius: 6px; border: 1px dashed var(--border); min-height: 100px;">
+            <p style="color: #64748b; font-style: italic; margin: 0;">System idle. Awaiting configuration.</p>
+        </div>
+    </div>
+
+    <!-- TAB 4: TIEBREAKER HEATS -->
+    <div id="tie-heats-tab" class="panel">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h2>Tiebreaker Shootout Scorecards</h2>
+                <p class="sub-header" id="shootout-round-title">Awaiting execution matrix...</p>
+            </div>
+            <div id="shootout-actions" style="display: none;">
+                <button class="btn btn-purple" onclick="simulateActiveShootoutRound()">🎲 Simulate Current Round Scores</button>
+            </div>
+        </div>
+        <div id="tie-heats-container" class="sheet-container"></div>
+    </div>
+
+    <!-- TAB 5: SHOOTOUT LIVE LEADERBOARD -->
+    <div id="shootout-leaderboard-tab" class="panel">
+        <h2>Live Shootout Standings</h2>
+        <p class="sub-header">Tracks overall placement as the brackets progress.</p>
+        <div class="sheet-container">
+            <table class="grid-sheet">
+                <thead>
+                    <tr style="background-color: var(--purple);">
+                        <th style="color:white; width: 140px;">Overall Place</th>
+                        <th style="color:white;">Driver Name</th>
+                        <th style="color:white; width: 160px;">Status</th>
+                        <th style="color:white; width: 140px;">Last Round Points</th>
+                    </tr>
+                </thead>
+                <tbody id="shootout-leaderboard-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TAB 6: PODIUM TAB -->
+    <div id="podium-tab" class="panel">
+        <div class="checkered-banner"></div>
+        <h2>Official Grand Prix Championship Podium</h2>
+        <p class="sub-header" id="podium-status-message">The championship is still underway.</p>
+        
+        <div class="podium-container" id="podium-view-box" style="display:none;">
+            <div class="podium-step step-second">
+                <div class="driver-label" id="podium-silver-name">🥈 Driver</div>
+                <div class="podium-block">2</div>
+            </div>
+            <div class="podium-step step-champion">
+                <div class="driver-label" id="podium-gold-name">👑 Champion</div>
+                <div class="podium-block">1</div>
+            </div>
+            <div class="podium-step step-third">
+                <div class="driver-label" id="podium-bronze-name">🥉 Driver</div>
+                <div class="podium-block">3</div>
+            </div>
+        </div>
+        <div class="checkered-banner" style="margin-top: 25px;"></div>
+    </div>
+
+    <script>
+        // --- BACKEND REPLACEMENT CHANNELS ---
+        const SUPABASE_URL = "YOUR_SUPABASE_URL";
+        const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+        const _supabase = supabase.createClient(https://uuzhrmpirqepustbqaop.supabase.co
+, sb_publishable_XCYwZ-93l0RupsndMy84Kw_-ui40PB_);
+
+        let Racers = [];
+        let ShootoutEngine = { currentRound: 0, activeDrivers: [], roundHeats: [], isComplete: false, eliminatedLogs: [] };
+        const scale = { "1": 10, "2": 8, "3": 6, "4": 4, "5": 2 };
+        let localTimeout = null;
+
+        window.onload = async function() {
+            await fetchGlobalCloudState();
+            initializeRealtimeListener();
+        };
+
+        // Network Data Fetch
+        async function fetchGlobalCloudState() {
+            try {
+                let { data, error } = await _supabase.from('grand_prix_state').select('*').eq('id', 1).single();
+                if (error) throw error;
+                
+                Racers = data.racers || [];
+                ShootoutEngine = data.shootout || { currentRound: 0, activeDrivers: [], roundHeats: [], isComplete: false, eliminatedLogs: [] };
+
+                if (Racers.length === 0) {
+                    for (let i = 0; i < 6; i++) Racers.push({ name: '', heat: '', r1: '', r2: '', points: 0 });
+                }
+
+                refreshAllUIViews();
+                document.getElementById('sync-status').innerHTML = "🟢 Connected Live to Grand Prix Cloud Network. Viewing True Standings.";
+                document.getElementById('sync-status').style.backgroundColor = "#dcfce7";
+                document.getElementById('sync-status').style.color = "#15803d";
+            } catch (err) {
+                console.error(err);
+                document.getElementById('sync-status').innerText = "🔴 Cloud Sync Failure. Using disconnected local runtime caching.";
+                document.getElementById('sync-status').style.backgroundColor = "#fee2e2";
+                document.getElementById('sync-status').style.color = "#b91c1c";
+            }
+        }
+
+        // Live Event Pipeline Listener
+        function initializeRealtimeListener() {
+            _supabase
+                .channel('schema-db-changes')
+                .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'grand_prix_state', filter: 'id=eq.1' }, payload => {
+                    Racers = payload.new.racers;
+                    ShootoutEngine = payload.new.shootout;
+                    refreshAllUIViews();
+                })
+                .subscribe();
+        }
+
+        // Broadcast State to Cloud
+        function pushGlobalCloudState() {
+            clearTimeout(localTimeout);
+            // Debounce save outputs slightly so continuous fast text typing doesn't stutter network sockets
+            localTimeout = setTimeout(async () => {
+                await _supabase.from('grand_prix_state').update({
+                    racers: Racers,
+                    shootout: ShootoutEngine,
+                    updated_at: new Date()
+                }).eq('id', 1);
+            }, 350);
+        }
+
+        function refreshAllUIViews() {
+            renderSpreadsheet();
+            calculateStandings();
+            renderTiebreakerControl();
+            renderTiebreakerHeats();
+            renderShootoutLeaderboard();
+            evaluatePodiumAvailability();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('btn-' + tabId).classList.add('active');
+            refreshAllUIViews();
+        }
+
+        function addRow() {
+            Racers.push({ name: '', heat: '', r1: '', r2: '', points: 0 });
+            renderSpreadsheet();
+            pushGlobalCloudState();
+        }
+
+        function renderSpreadsheet() {
+            const tbody = document.getElementById('sheet-body');
+            if(!tbody) return;
+            // Capture focus state to avoid input resets during cloud events
+            const activeId = document.activeElement ? document.activeElement.id : null;
+            const selStart = document.activeElement ? document.activeElement.selectionStart : null;
+
+            tbody.innerHTML = '';
+            Racers.forEach((racer, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="cell-readonly" style="text-align: center;">${index + 1}</td>
+                    <td><input type="text" id="r-name-${index}" class="sheet-input" value="${racer.name || ''}" placeholder="Type name..." oninput="updateCell(${index}, 'name', this.value)"></td>
+                    <td class="cell-readonly">${racer.heat || '—'}</td>
+                    <td>
+                        <select class="sheet-input" onchange="updateCell(${index}, 'r1', this.value)">
+                            <option value="">-- Result --</option>
+                            ${[1,2,3,4,5].map(p => `<option value="${p}" ${racer.r1 == p ? 'selected' : ''}>${p}${getOrdinal(p)} Place</option>`).join('')}
+                        </select>
+                    </td>
+                    <td>
+                        <select class="sheet-input" onchange="updateCell(${index}, 'r2', this.value)">
+                            <option value="">-- Result --</option>
+                            ${[1,2,3,4,5].map(p => `<option value="${p}" ${racer.r2 == p ? 'selected' : ''}>${p}${getOrdinal(p)} Place</option>`).join('')}
+                        </select>
+                    </td>
+                    <td class="cell-readonly" id="total-${index}">${racer.points || 0} pts</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            if(activeId) {
+                const el = document.getElementById(activeId);
+                if(el) { el.focus(); if(selStart) el.setSelectionRange(selStart, selStart); }
+            }
+        }
+
+        function updateCell(index, field, value) {
+            Racers[index][field] = value;
+            Racers[index].points = (scale[Racers[index].r1] || 0) + (scale[Racers[index].r2] || 0);
+            document.getElementById(`total-${index}`).innerText = Racers[index].points + " pts";
+            pushGlobalCloudState();
+        }
+
+        function run50RacerStressTest() {
+            Racers = [];
+            const letters = ['A','B','C','D','E','F','G','H','I','J'];
+            for (let h = 0; h < 10; h++) {
+                let r1 = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+                let r2 = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+                for (let r = 0; r < 5; r++) {
+                    Racers.push({
+                        name: `Driver_#${String((h*5)+r+1).padStart(2, '0')}`,
+                        heat: `Heat ${letters[h]}`,
+                        r1: String(r1[r]),
+                        r2: String(r2[r]),
+                        points: scale[r1[r]] + scale[r2[r]]
+                    });
+                }
+            }
+            pushGlobalCloudState();
+            refreshAllUIViews();
+        }
+
+        function evaluateLineAdvancements(heatName) {
+            let members = Racers.filter(r => r.name && r.name.trim() !== '' && r.heat === heatName);
+            if(members.length === 0) return { advanced: [], statusMap: {} };
+            
+            members.sort((a, b) => b.points - a.points);
+            let statusMap = {};
+            let advanced = [];
+
+            let p1 = members[0].points;
+            let firstPlaceDrivers = members.filter(m => m.points === p1);
+
+            if (firstPlaceDrivers.length >= 2) {
+                members.forEach(m => {
+                    if (m.points === p1) {
+                        statusMap[m.name] = `<span class="badge badge-success">🟢 Advanced (1st Tie)</span>`;
+                        advanced.push(m.name);
+                    } else {
+                        statusMap[m.name] = `<span class="badge badge-danger">🔴 Eliminated</span>`;
+                    }
+                });
+            } else {
+                statusMap[firstPlaceDrivers[0].name] = `<span class="badge badge-success">🟢 Advanced</span>`;
+                advanced.push(firstPlaceDrivers[0].name);
+
+                let remaining = members.filter(m => m.points !== p1);
+                if (remaining.length > 0) {
+                    let p2 = remaining[0].points;
+                    members.forEach(m => {
+                        if (m.points === p1) return;
+                        if (m.points === p2) {
+                            statusMap[m.name] = `<span class="badge badge-success">🟢 Advanced (2nd Tie)</span>`;
+                            advanced.push(m.name);
+                        } else {
+                            statusMap[m.name] = `<span class="badge badge-danger">🔴 Eliminated</span>`;
+                        }
+                    });
+                }
+            }
+            return { advanced, statusMap };
+        }
+
+        function calculateStandings() {
+            const tbody = document.getElementById('leaderboard-body');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            const valid = Racers.filter(r => r.name && r.name.trim() !== '');
+            if (valid.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:#64748b;">No drivers initialized.</td></tr>`;
+                return;
+            }
+
+            const sorted = [...valid].sort((a, b) => b.points - a.points);
+            let masterStatusMap = {};
+            const letters = ['A','B','C','D','E','F','G','H','I','J'];
+            letters.forEach(l => {
+                let res = evaluateLineAdvancements(`Heat ${l}`);
+                Object.assign(masterStatusMap, res.statusMap);
+            });
+
+            let currentRank = 1;
+            let currentPoints = -1;
+            let tieCount = 0;
+            let finalRankLabels = [];
+
+            sorted.forEach((racer, idx) => {
+                if (racer.points !== currentPoints) {
+                    currentRank = idx + 1;
+                    currentPoints = racer.points;
+                    tieCount = sorted.filter(r => r.points === currentPoints).length;
+                }
+                let prefix = tieCount > 1 ? "T-" : "";
+                finalRankLabels.push(`${prefix}${currentRank}${getOrdinal(currentRank)}`);
+            });
+
+            sorted.forEach((racer, idx) => {
+                let statusBadge = masterStatusMap[racer.name] || `<span class="badge badge-warning">⏳ Pending</span>`;
+                tbody.innerHTML += `<tr>
+                    <td class="cell-readonly" style="text-align:center; font-weight:bold; color:var(--navy);">${finalRankLabels[idx]}</td>
+                    <td style="padding:10px; font-weight:bold;">${racer.name}</td>
+                    <td style="padding:10px;">${racer.heat || '—'}</td>
+                    <td style="padding:10px; font-weight:bold;">${racer.points} pts</td>
+                    <td style="padding:10px; text-align:center;">${statusBadge}</td>
+                </tr>`;
+            });
+        }
+
+        function evaluateShootoutHeatAdvancements(heat, heatIdx) {
+            let statusMap = {};
+            let advanced = [];
+            
+            let eligibleMembers = heat.filter(r => r.eligible !== false);
+            heat.forEach(r => {
+                if (r.eligible === false) statusMap[r.name] = `<span class="badge badge-danger">❌ Dropped</span>`;
+            });
+
+            if (eligibleMembers.length === 0) return { advanced, statusMap };
+
+            let sorted = [...eligibleMembers].sort((a, b) => b.points - a.points);
+            let p1 = sorted[0].points;
+            let firstPlaceDrivers = sorted.filter(r => r.points === p1);
+
+            if (firstPlaceDrivers.length >= 2) {
+                eligibleMembers.forEach(m => {
+                    if (m.points === p1) {
+                        statusMap[m.name] = `<span class="badge badge-success">🟢 Racing (Round ${ShootoutEngine.currentRound})</span>`;
+                        advanced.push(m.name);
+                    } else {
+                        statusMap[m.name] = `<span class="badge badge-danger">🔴 Eliminated</span>`;
+                    }
+                });
+            } else {
+                statusMap[sorted[0].name] = `<span class="badge badge-success">🟢 Racing (Round ${ShootoutEngine.currentRound})</span>`;
+                advanced.push(sorted[0].name);
+
+                let remaining = sorted.filter(r => r.points !== p1);
+                if (remaining.length > 0) {
+                    let p2 = remaining[0].points;
+                    eligibleMembers.forEach(m => {
+                        if (m.points === p1) return;
+                        if (m.points === p2) {
+                            statusMap[m.name] = `<span class="badge badge-success">🟢 Racing (Round ${ShootoutEngine.currentRound})</span>`;
+                            advanced.push(m.name);
+                        } else {
+                            statusMap[m.name] = `<span class="badge badge-danger">🔴 Eliminated</span>`;
+                        }
+                    });
+                }
+            }
+            return { advanced, statusMap };
+        }
+
+        function renderShootoutLeaderboard() {
+            const tbody = document.getElementById('shootout-leaderboard-body');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+
+            if (!ShootoutEngine.currentRound || ShootoutEngine.currentRound === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:20px; color:#64748b;">Shootout has not started yet.</td></tr>`;
+                return;
+            }
+
+            let displayList = [];
+
+            ShootoutEngine.roundHeats.forEach(heat => {
+                heat.forEach(r => {
+                    let isAdvancing = ShootoutEngine.activeDrivers.includes(r.name);
+                    displayList.push({
+                        name: r.name,
+                        points: r.points || 0,
+                        status: isAdvancing && !ShootoutEngine.isComplete ? 'Racing' : (ShootoutEngine.isComplete ? 'Finished' : 'Eliminated'),
+                        statusBadge: isAdvancing && !ShootoutEngine.isComplete ? `<span class="badge badge-success">🟢 Racing</span>` : `<span class="badge badge-warning">⚡ Evaluating</span>`
+                    });
+                });
+            });
+
+            if (ShootoutEngine.eliminatedLogs) {
+                ShootoutEngine.eliminatedLogs.forEach(elim => {
+                    if (!displayList.some(d => d.name === elim.name)) {
+                        displayList.push({
+                            name: elim.name,
+                            points: elim.points,
+                            status: 'Eliminated',
+                            statusBadge: `<span class="badge badge-danger">🔴 Out (Rd ${elim.round})</span>`
+                        });
+                    }
+                });
+            }
+
+            displayList.sort((a, b) => {
+                if (a.status !== b.status) {
+                    if (a.status === 'Racing' || a.status === 'Finished') return -1;
+                    if (b.status === 'Racing' || b.status === 'Finished') return 1;
+                }
+                return b.points - a.points;
+            });
+
+            let finalRankLabels = [];
+            let currentRank = 1;
+            let currentPoints = -1;
+            let currentStatus = '';
+            let tieCount = 0;
+
+            displayList.forEach((racer, idx) => {
+                if (racer.points !== currentPoints || racer.status !== currentStatus) {
+                    currentRank = idx + 1;
+                    currentPoints = racer.points;
+                    currentStatus = racer.status;
+                    tieCount = displayList.filter(r => r.points === currentPoints && r.status === currentStatus).length;
+                }
+                let prefix = tieCount > 1 ? "T-" : "";
+                finalRankLabels.push(`${prefix}${currentRank}${getOrdinal(currentRank)}`);
+            });
+
+            displayList.forEach((racer, idx) => {
+                tbody.innerHTML += `<tr>
+                    <td class="cell-readonly" style="text-align:center; font-weight:bold; color:var(--purple);">${finalRankLabels[idx]}</td>
+                    <td style="padding:10px; font-weight:bold;">${racer.name}</td>
+                    <td style="padding:10px; text-align:center;">${racer.statusBadge}</td>
+                    <td style="padding:10px; font-weight:bold;">${racer.points} pts</td>
+                </tr>`;
+            });
+        }
+
+        function initiateBracketSystem() {
+            let qualifiers = [];
+            const letters = ['A','B','C','D','E','F','G','H','I','J'];
+            letters.forEach(l => {
+                let res = evaluateLineAdvancements(`Heat ${l}`);
+                qualifiers = qualifiers.concat(res.advanced);
+            });
+
+            if (qualifiers.length === 0) return alert("No drivers are marked as advanced from the main sheet yet.");
+
+            ShootoutEngine.currentRound = 1;
+            ShootoutEngine.eliminatedLogs = [];
+            ShootoutEngine.isComplete = false;
+            levelBuildRound(qualifiers);
+            switchTab('tie-heats-tab');
+        }
+
+        function levelBuildRound(driverNameList) {
+            ShootoutEngine.activeDrivers = driverNameList;
+
+            const total = driverNameList.length;
+            const numHeats = Math.ceil(total / 5);
+            const baseSize = Math.floor(total / numHeats);
+            let remainder = total % numHeats;
+
+            ShootoutEngine.roundHeats = [];
+            let pointer = 0;
+            for (let i = 0; i < numHeats; i++) {
+                let currentHeatSize = baseSize + (remainder > 0 ? 1 : 0);
+                remainder--;
+                let roster = [];
+                for (let j = 0; j < currentHeatSize; j++) {
+                    if (pointer < total) {
+                        roster.push({ name: driverNameList[pointer], r1: '', r2: '', points: 0, eligible: true });
+                        pointer++;
+                    }
+                }
+                ShootoutEngine.roundHeats.push(roster);
+            }
+            pushGlobalCloudState();
+            refreshAllUIViews();
+        }
+
+        function toggleEligibility(heatIdx, rIdx, isEligible) {
+            ShootoutEngine.roundHeats[heatIdx][rIdx].eligible = isEligible;
+            if(!isEligible) {
+                ShootoutEngine.roundHeats[heatIdx][rIdx].r1 = '';
+                ShootoutEngine.roundHeats[heatIdx][rIdx].r2 = '';
+                ShootoutEngine.roundHeats[heatIdx][rIdx].points = 0;
+            }
+            pushGlobalCloudState();
+            refreshAllUIViews();
+        }
+
+        function updateShootoutScore(heatIdx, rIdx, raceField, val) {
+            let racer = ShootoutEngine.roundHeats[heatIdx][rIdx];
+            racer[raceField] = val;
+            racer.points = (scale[racer.r1] || 0) + (scale[racer.r2] || 0);
+            pushGlobalCloudState();
+            refreshAllUIViews();
+        }
+
+        function simulateActiveShootoutRound() {
+            ShootoutEngine.roundHeats.forEach((heat) => {
+                let activeRoster = heat.filter(r => r.eligible !== false);
+                let track1 = [1,2,3,4,5].slice(0, activeRoster.length).sort(() => Math.random() - 0.5);
+                let track2 = [1,2,3,4,5].slice(0, activeRoster.length).sort(() => Math.random() - 0.5);
+                
+                let runPointer = 0;
+                heat.forEach((racer) => {
+                    if (racer.eligible !== false) {
+                        racer.r1 = String(track1[runPointer]);
+                        racer.r2 = String(track2[runPointer]);
+                        racer.points = scale[racer.r1] + scale[racer.r2];
+                        runPointer++;
+                    }
+                });
+            });
+            pushGlobalCloudState();
+            refreshAllUIViews();
+        }
+
+        function advanceActiveShootoutRound() {
+            let incomplete = false;
+            ShootoutEngine.roundHeats.forEach(h => {
+                if (h.some(r => r.eligible !== false && (r.r1 === '' || r.r2 === ''))) incomplete = true;
+            });
+            if (incomplete) return alert("Please finish entering scores for all active racers first.");
+
+            let survivors = [];
+            
+            ShootoutEngine.roundHeats.forEach((heat, idx) => {
+                let res = evaluateShootoutHeatAdvancements(heat, idx);
+                survivors = survivors.concat(res.advanced);
+
+                heat.forEach(r => {
+                    if (!res.advanced.includes(r.name)) {
+                        ShootoutEngine.eliminatedLogs.push({
+                            name: r.name,
+                            points: r.points,
+                            round: ShootoutEngine.currentRound
+                        });
+                    }
+                });
+            });
+
+            if (survivors.length <= 5 && ShootoutEngine.roundHeats.length === 1) {
+                ShootoutEngine.isComplete = true;
+                ShootoutEngine.activeDrivers = survivors; 
+                pushGlobalCloudState();
+                refreshAllUIViews();
+                switchTab('podium-tab');
+                return;
+            }
+
+            if (survivors.length === 0) return alert("All drivers eliminated.");
+
+            ShootoutEngine.currentRound += 1;
+            levelBuildRound(survivors);
+        }
+
+        function evaluatePodiumAvailability() {
+            const msg = document.getElementById('podium-status-message');
+            const box = document.getElementById('podium-view-box');
+            if(!msg || !box) return;
+
+            if (ShootoutEngine.isComplete) {
+                let finalDrivers = [];
+                ShootoutEngine.roundHeats.forEach(heat => {
+                    heat.forEach(r => {
+                        finalDrivers.push({ name: r.name, points: r.points });
+                    });
+                });
+                finalDrivers.sort((a,b) => b.points - a.points);
+
+                if (finalDrivers.length > 0) {
+                    msg.innerHTML = `🏁 <strong>Grand Prix Complete!</strong> Global tournament champions verified!`;
+                    box.style.display = "flex";
+                    document.getElementById('podium-gold-name').innerText = `🥇 ${finalDrivers[0] ? finalDrivers[0].name : 'N/A'} (${finalDrivers[0] ? finalDrivers[0].points : 0} pts)`;
+                    document.getElementById('podium-silver-name').innerText = `🥈 ${finalDrivers[1] ? finalDrivers[1].name : 'N/A'} (${finalDrivers[1] ? finalDrivers[1].points : 0} pts)`;
+                    document.getElementById('podium-bronze-name').innerText = `🥉 ${finalDrivers[2] ? finalDrivers[2].name : 'N/A'} (${finalDrivers[2] ? finalDrivers[2].points : 0} pts)`;
+                    return;
+                }
+            }
+            msg.innerText = "The championship is still underway. Complete all tiebreaker rounds to crown the winners!";
+            box.style.display = "none";
+        }
+
+        function renderTiebreakerControl() {
+            const view = document.getElementById('bracket-status-view');
+            if(!view) return;
+            if (!ShootoutEngine.currentRound || ShootoutEngine.currentRound === 0) {
+                view.innerHTML = `<p style="color: #64748b; font-style: italic; margin: 0;">System idle.</p>`;
+                return;
+            }
+
+            let html = `<h3>Current Tournament Bracket Blueprint (Round ${ShootoutEngine.currentRound})</h3>`;
+            if (ShootoutEngine.isComplete) {
+                html += `<div style="margin-top:20px; padding:15px; background:#dcfce7; border:2px solid var(--green); border-radius:4px; font-weight:bold; color:#15803d;">
+                    🏁 TOURNAMENT BRACKET RUN COMPLETE! Head to Tab 6 to check out the Podium!
+                </div>`;
+            } else {
+                html += `<button class="btn btn-success" style="margin-top:15px;" onclick="advanceActiveShootoutRound()">Evaluate & Advance Top Drivers</button>`;
+            }
+            view.innerHTML = html;
+        }
+
+        function renderTiebreakerHeats() {
+            const container = document.getElementById('tie-heats-container');
+            const title = document.getElementById('shootout-round-title');
+            const actions = document.getElementById('shootout-actions');
+            if(!container) return;
+
+            if (!ShootoutEngine.currentRound || ShootoutEngine.currentRound === 0) {
+                title.innerText = "Awaiting execution matrix...";
+                actions.style.display = 'none';
+                container.innerHTML = `<p style="color: #64748b; font-style: italic; margin: 0;">Awaiting bracket generation.</p>`;
+                return;
+            }
+
+            title.innerText = ShootoutEngine.isComplete ? `🏆 Final Standings Locked` : `Displaying Active Scorecards for Round ${ShootoutEngine.currentRound}`;
+            actions.style.display = ShootoutEngine.isComplete ? 'none' : 'block';
+
+            let html = '';
+            ShootoutEngine.roundHeats.forEach((heat, heatIdx) => {
+                let statusEval = evaluateShootoutHeatAdvancements(heat, heatIdx);
+                
+                html += `<h3>Shootout Heat ${heatIdx + 1}</h3>
+                <table class="grid-sheet">
+                    <thead><tr>
+                        <th style="width:250px;">Driver Name</th>
+                        <th style="width:140px; text-align:center;">Eligible</th>
+                        <th style="width:160px;">Shootout Race 1</th>
+                        <th style="width:160px;">Shootout Race 2</th>
+                        <th style="width:140px;">Total Points</th>
+                        <th style="width:180px; text-align:center;">Live Indicator</th>
+                    </tr></thead><tbody>`;
+                heat.forEach((racer, rIdx) => {
+                    let isChecked = racer.eligible !== false ? 'checked' : '';
+                    let badgeHtml = statusEval.statusMap[racer.name] || `<span class="badge badge-warning">Pending</span>`;
+                    
+                    html += `<tr style="${racer.eligible === false ? 'background-color:#f1f5f9; color:#94a3b8;' : ''}">
+                        <td class="cell-readonly"><strong>${racer.name}</strong></td>
+                        <td>
+                            <div class="checkbox-container">
+                                <input type="checkbox" ${isChecked} onchange="toggleEligibility(${heatIdx}, ${rIdx}, this.checked)">
+                            </div>
+                        </td>
+                        <td>
+                            <select class="sheet-input" ${racer.eligible === false ? 'disabled' : ''} onchange="updateShootoutScore(${heatIdx}, ${rIdx}, 'r1', this.value)">
+                                <option value="">-- Finish --</option>
+                                ${[1,2,3,4,5].map(p => `<option value="${p}" ${racer.r1 == p ? 'selected' : ''}>${p}${getOrdinal(p)} Place</option>`).join('')}
+                            </select>
+                        </td>
+                        <td>
+                            <select class="sheet-input" ${racer.eligible === false ? 'disabled' : ''} onchange="updateShootoutScore(${heatIdx}, ${rIdx}, 'r2', this.value)">
+                                <option value="">-- Finish --</option>
+                                ${[1,2,3,4,5].map(p => `<option value="${p}" ${racer.r2 == p ? 'selected' : ''}>${p}${getOrdinal(p)} Place</option>`).join('')}
+                            </select>
+                        </td>
+                        <td class="cell-readonly" id="so-total-${heatIdx}-${rIdx}">${racer.points || 0} pts</td>
+                        <td style="text-align:center; padding:4px;">${badgeHtml}</td>
+                    </tr>`;
+                });
+                html += `</tbody></table>`;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function getOrdinal(n) { return ["st","nd","rd"][((n+90)%100-10)%10-1] || "th"; }
+        
+        async function clearAllData() {
+            if (confirm("Reset layouts and completely wipe the global cloud server data?")) {
+                Racers = [{ name: '', heat: '', r1: '', r2: '', points: 0 }];
+                ShootoutEngine = { currentRound: 0, activeDrivers: [], roundHeats: [], isComplete: false, eliminatedLogs: [] };
+                
+                await _supabase.from('grand_prix_state').update({
+                    racers: Racers,
+                    shootout: ShootoutEngine,
+                    updated_at: new Date()
+                }).eq('id', 1);
+
+                refreshAllUIViews();
+                switchTab('sheet-tab');
+            }
+        }
+    </script>
+</body>
+</html>
